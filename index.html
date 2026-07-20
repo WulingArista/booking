@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Booking Service Wuling</title>
+  <meta name="theme-color" content="#d71920">
+  <style>
+    body, html {
+      margin: 0; padding: 0;
+      height: 100%; width: 100%;
+      overflow: hidden;
+      background-color: #f8fafc;
+    }
+
+    #layar-loading {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background-color: #d71920;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-family: sans-serif;
+      transition: opacity 0.5s ease;
+    }
+
+    #layar-error {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background-color: #1e293b;
+      z-index: 99998;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-family: sans-serif;
+      text-align: center;
+      padding: 30px;
+      box-sizing: border-box;
+    }
+
+    .spinner {
+      border: 4px solid rgba(255,255,255,0.3);
+      border-top: 4px solid #ffffff;
+      border-radius: 50%;
+      width: 45px; height: 45px;
+      animation: spin 1s linear infinite;
+      margin-bottom: 15px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .hide-banner {
+      width: 100%;
+      height: 100vh;
+      position: relative;
+      background: #f8fafc;
+      overflow: hidden;
+    }
+
+    .hide-banner iframe {
+      position: absolute;
+      top: -30px;
+      left: 0;
+      width: 100%;
+      height: calc(100vh + 30px);
+      border: none;
+      overflow-y: auto;
+    }
+
+    .error-icon { font-size: 56px; margin-bottom: 16px; }
+    .error-title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .error-msg { font-size: 14px; color: #94a3b8; line-height: 1.6; }
+    .error-code {
+      margin-top: 20px;
+      background: #0f172a;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #f97316;
+      letter-spacing: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Screen -->
+  <div id="layar-loading">
+    <div class="spinner"></div>
+    <p id="loading-text" style="font-weight:bold; letter-spacing:1px;">
+      Menyiapkan Sistem...
+    </p>
+  </div>
+
+  <!-- Error Screen (jika kode dealer tidak ditemukan) -->
+  <div id="layar-error">
+    <div class="error-icon">⚠️</div>
+    <div class="error-title">Kode Dealer Tidak Valid</div>
+    <div class="error-msg">
+      Pastikan URL yang Anda gunakan sudah benar.<br>
+      Hubungi administrator sistem jika masalah berlanjut.
+    </div>
+    <div class="error-code" id="error-kode">Kode: -</div>
+  </div>
+
+  <!-- Iframe Container -->
+  <div class="hide-banner" id="iframe-container" style="display:none;">
+    <iframe id="main-frame" onload="hilangkanLoader()" scrolling="yes"></iframe>
+  </div>
+
+  <script>
+    // ============================================================
+    // KONFIGURASI PUSAT
+    // URL config.json yang berisi daftar semua dealer
+    // ============================================================
+    const CONFIG_URL = 'https://raw.githubusercontent.com/WulingArista/dealer-config/main/config.json';
+
+    // ============================================================
+    // MAIN LOGIC
+    // ============================================================
+    (function() {
+      // 1. Baca kode dealer dari URL parameter ?dealer=LPG
+      const params     = new URLSearchParams(window.location.search);
+      const kodeDealer = (params.get('dealer') || '').toUpperCase().trim();
+
+      // Jika tidak ada parameter dealer, tampilkan error
+      if (!kodeDealer) {
+        tampilkanError('TIDAK ADA');
+        return;
+      }
+
+      // 2. Fetch config dari GitHub
+      fetch(CONFIG_URL + '?t=' + Date.now()) // cache-bust
+        .then(function(res) {
+          if (!res.ok) throw new Error('Gagal fetch config');
+          return res.json();
+        })
+        .then(function(config) {
+          const dealer = config[kodeDealer];
+
+          // Jika kode dealer tidak ada di config
+          if (!dealer || !dealer.gasUrl) {
+            tampilkanError(kodeDealer);
+            return;
+          }
+
+          // 3. Update title dan loading text
+          document.title = 'Booking Service ' + dealer.nama;
+          document.getElementById('loading-text').textContent =
+            'Menyiapkan ' + dealer.nama + '...';
+
+          // 4. Update theme color
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dealer.warna || '#d71920');
+
+          // 5. Load iframe dengan URL GAS cabang
+          var frame = document.getElementById('main-frame');
+          frame.src = dealer.gasUrl;
+
+          // 6. Tampilkan iframe container
+          document.getElementById('iframe-container').style.display = 'block';
+        })
+        .catch(function(err) {
+          console.error('Config error:', err);
+          tampilkanError(kodeDealer);
+        });
+    })();
+
+    // Sembunyikan loading setelah iframe selesai load
+    function hilangkanLoader() {
+      var loader = document.getElementById('layar-loading');
+      if (loader) {
+        loader.style.opacity = '0';
+        setTimeout(function() { loader.style.display = 'none'; }, 500);
+      }
+    }
+
+    // Tampilkan error screen
+    function tampilkanError(kode) {
+      document.getElementById('layar-loading').style.display = 'none';
+      document.getElementById('error-kode').textContent = 'Kode: ' + kode;
+      document.getElementById('layar-error').style.display = 'flex';
+    }
+
+    // PWA Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('./sw.js').catch(function(err) {
+          console.log('PWA Gagal', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
