@@ -203,7 +203,13 @@
           // 5. Load iframe dengan URL GAS cabang
           var frame = document.getElementById('main-frame');
           frame.onload = hilangkanLoader;
-          frame.src = dealer.gasUrl;
+          var tokenCsi = (new URLSearchParams(window.location.search).get('s') || '').trim();
+if (tokenCsi) {
+  document.title = 'Survei Kepuasan - ' + dealer.nama;
+  frame.src = dealer.gasUrl + '?page=csi&t=' + encodeURIComponent(tokenCsi);
+} else {
+  frame.src = dealer.gasUrl;
+}
 
           // 6. Tampilkan iframe container
           document.getElementById('iframe-container').style.display = 'block';
